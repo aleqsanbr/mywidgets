@@ -32,6 +32,17 @@
     <string name="dark">Dark</string>
     <string name="opacity">Background opacity</string>
     <string name="opacity_value">%1$d%%</string>
+    <string name="blur_title">Wallpaper blur</string>
+    <string name="blur_intro">Choose your home screen wallpaper. The widget uses a blurred copy stored on this phone.</string>
+    <string name="blur_guide">The widget starts with the center of the image. Each tap on the date aligns the background and opens your calendar.</string>
+    <string name="blur_pick">Choose wallpaper image</string>
+    <string name="blur_replace">Replace</string>
+    <string name="blur_clear">Remove</string>
+    <string name="blur_align">Realign</string>
+    <string name="blur_align_hint">Tap the date on each widget to align its background.</string>
+    <string name="blur_loading">Updating…</string>
+    <string name="blur_error">Could not update the background. Try another image.</string>
+    <string name="blur_unavailable">No image picker is available.</string>
     <string name="preview">Sample events</string>
     <string name="sample_weekday">Mon</string>
     <string name="sample_month">Dec</string>

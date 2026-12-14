@@ -34,7 +34,14 @@ class AgendaWidget : AppWidgetProvider() {
         refreshAsync(context)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager,
-                                            id: Int, options: Bundle) = refreshAsync(context)
+                                            id: Int, options: Bundle) {
+        FrostedBackdrop.forget(context, id)
+        refreshAsync(context)
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        ids.forEach { FrostedBackdrop.forget(context, it) }
+    }
 
     override fun onDisabled(context: Context) = refreshAsync(context)
 

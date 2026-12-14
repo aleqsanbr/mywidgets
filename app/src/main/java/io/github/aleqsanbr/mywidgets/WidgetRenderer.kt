@@ -22,6 +22,7 @@ object WidgetRenderer {
         val colors = Lucent.resolve(context)
         val views = RemoteViews(context.packageName, R.layout.widget)
         colors.applyTo(views)
+        FrostedBackdrop.bind(context, views, widgetId, widthDp, heightDp)
         val compact = widthDp < 270
         if (compact) {
             views.setViewLayoutWidth(R.id.date_tile, 60f, TypedValue.COMPLEX_UNIT_DIP)
@@ -29,7 +30,11 @@ object WidgetRenderer {
         }
         val settings = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), FIXED)
         val target = Intent(context, OpenCalendarActivity::class.java)
-        val date = PendingIntent.getActivity(context, 0, target.setAction("mywidgets.today"), FIXED)
+        val align = FrostedBackdrop.enabled(context)
+        // The launcher adds sourceBounds only to a mutable PendingIntent. Fix its target and action.
+        target.setAction("mywidgets.today").putExtra("widgetId", widgetId)
+        val dateFlags = if (align) PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT else FIXED
+        val date = PendingIntent.getActivity(context, widgetId, target, dateFlags)
         with(views) {
             setTextViewText(R.id.weekday, now.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
                 .trimEnd('.').replaceFirstChar { it.titlecase(locale) })

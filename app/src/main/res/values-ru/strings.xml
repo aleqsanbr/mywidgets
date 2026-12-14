@@ -31,6 +31,17 @@
     <string name="dark">Тёмная</string>
     <string name="opacity">Непрозрачность фона</string>
     <string name="opacity_value">%1$d%%</string>
+    <string name="blur_title">Размытие обоев</string>
+    <string name="blur_intro">Выбери изображение с рабочего стола. Виджет сохранит размытую копию на телефоне.</string>
+    <string name="blur_guide">Сначала виден центр обоев. Каждое нажатие на дату совмещает фон виджета с обоями и открывает календарь.</string>
+    <string name="blur_pick">Выбрать обои</string>
+    <string name="blur_replace">Заменить</string>
+    <string name="blur_clear">Убрать</string>
+    <string name="blur_align">Привязать заново</string>
+    <string name="blur_align_hint">Нажми на дату в каждом виджете, чтобы совместить фон с обоями.</string>
+    <string name="blur_loading">Обновление…</string>
+    <string name="blur_error">Не удалось обновить фон. Попробуй другое изображение.</string>
+    <string name="blur_unavailable">Нет приложения для выбора изображения.</string>
     <string name="preview">Пример расписания</string>
     <string name="sample_weekday">Пн</string>
     <string name="sample_month">дек</string>

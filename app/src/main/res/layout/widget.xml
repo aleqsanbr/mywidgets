@@ -1,19 +1,26 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/surface"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/tint_base" android:foreground="@drawable/glint"
-    android:orientation="horizontal" android:gravity="center_vertical"
-    android:paddingStart="9dp" android:paddingEnd="14dp" android:paddingVertical="9dp">
-    <include layout="@layout/date_tile"/>
-    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-        android:layout_marginStart="15dp" android:orientation="vertical" android:gravity="center_vertical">
-        <ListView android:id="@+id/events" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none"
-            android:overScrollMode="ifContentScrolls" android:visibility="gone" />
-        <LinearLayout android:id="@+id/message" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:gravity="center_vertical" android:orientation="vertical">
-            <TextView android:id="@+id/headline" style="@style/EventTitle" android:maxLines="2"/>
-            <TextView android:id="@+id/hint" style="@style/EventTime" android:maxLines="3"/>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/wallpaper" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="fitXY"
+        android:background="@drawable/tint_base" android:clipToOutline="true"
+        android:importantForAccessibility="no" android:visibility="gone" />
+    <LinearLayout
+        android:id="@+id/surface"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/tint_base" android:foreground="@drawable/glint"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="9dp" android:paddingEnd="14dp" android:paddingVertical="9dp">
+        <include layout="@layout/date_tile"/>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:layout_marginStart="15dp" android:orientation="vertical" android:gravity="center_vertical">
+            <ListView android:id="@+id/events" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none"
+                android:overScrollMode="ifContentScrolls" android:visibility="gone" />
+            <LinearLayout android:id="@+id/message" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center_vertical" android:orientation="vertical">
+                <TextView android:id="@+id/headline" style="@style/EventTitle" android:maxLines="2"/>
+                <TextView android:id="@+id/hint" style="@style/EventTime" android:maxLines="3"/>
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

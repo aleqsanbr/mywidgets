@@ -19,6 +19,12 @@ class OpenCalendarActivity : Activity() {
                 startActivity(Intent(this, MainActivity::class.java))
                 return
             }
+            if (intent.action == "mywidgets.today") {
+                // Wallpaper alignment must never block the calendar launch.
+                runCatching {
+                    FrostedBackdrop.captureDate(this, intent.getIntExtra("widgetId", 0), intent.sourceBounds)
+                }
+            }
             if (!openCalendar()) {
                 Toast.makeText(this, R.string.no_app, Toast.LENGTH_SHORT).show()
             }
@@ -29,7 +35,7 @@ class OpenCalendarActivity : Activity() {
     }
 
     private fun openCalendar(): Boolean {
-        val id = intent.getLongExtra("eventId", -1L)
+        val id = if (intent.action == "mywidgets.event") intent.getLongExtra("eventId", -1L) else -1L
         val begin = intent.getLongExtra("begin", System.currentTimeMillis())
         if (id > 0) {
             val event = Intent(Intent.ACTION_VIEW).setDataAndType(
