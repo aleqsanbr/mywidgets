@@ -8,6 +8,7 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - 'gradlew'
+      - '.github/workflows/apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -30,8 +31,10 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Install Android packages
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - name: Check preinstalled Android SDK
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Restore optional personal debug signing key
         env:
           KEYSTORE_B64: ${{ secrets.MYWIDGETS_DEBUG_KEYSTORE }}

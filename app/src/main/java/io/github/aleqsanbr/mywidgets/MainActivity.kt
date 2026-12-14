@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
@@ -82,10 +81,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        window.setDecorFitsSystemWindows(false)
+        @Suppress("DEPRECATION")
+        if (android.os.Build.VERSION.SDK_INT < 35) window.setDecorFitsSystemWindows(false)
         val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
             WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
         val scroll = ScrollView(this).apply {
             setBackgroundColor(paper)
             isFillViewport = true
@@ -101,6 +100,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(page)
         setContentView(scroll)
+        window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
         page.place(label(R.string.app_name, 34f).apply { letterSpacing = -0.045f }, 0)
         page.place(label(R.string.calendar, 18f), 18)
         page.place(label(R.string.intro, 14f).apply { alpha = 0.72f }, 6)
