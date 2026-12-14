@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/date_tile"
+    android:layout_width="76dp" android:layout_height="match_parent"
+    android:gravity="center" android:orientation="vertical" android:background="@drawable/tile">
+    <TextView android:id="@+id/weekday" style="@style/DateText" android:text="@string/sample_weekday" />
+    <TextView android:id="@+id/day" style="@style/DateText" android:fontFamily="sans-serif-light"
+        android:letterSpacing="-0.045" android:textSize="42dp" android:text="@string/sample_day" />
+    <TextView android:id="@+id/month" style="@style/DateText" android:alpha="0.76" android:text="@string/sample_month" />
+</LinearLayout>

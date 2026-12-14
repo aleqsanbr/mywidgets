@@ -1,0 +1,43 @@
+<resources>
+    <string name="app_name" translatable="false">mywidgets</string>
+    <string name="widget_name">Agenda</string>
+    <string name="widget_description">Upcoming events from Google Calendar for the next seven days</string>
+    <string name="access">Allow calendar access</string>
+    <string name="access_hint">Tap to set up mywidgets</string>
+    <string name="empty">No plans</string>
+    <string name="empty_hint">For the next seven days</string>
+    <string name="no_calendars">No Google calendars</string>
+    <string name="no_calendars_hint">Check calendar visibility and sync</string>
+    <string name="error">Calendar unavailable</string>
+    <string name="error_hint">Tap to try again</string>
+    <string name="no_app">No calendar app available</string>
+    <string name="untitled">Untitled event</string>
+    <string name="all_day">All day</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="ongoing">Now</string>
+    <string name="open_date">Open calendar for %1$s</string>
+    <string name="calendar">Google Calendar</string>
+    <string name="intro">See your next seven days on the home screen. Only visible Google calendars synced to this phone are shown.</string>
+    <string name="permission_info">Read access only. Events stay on this phone.</string>
+    <string name="grant">Allow read access</string>
+    <string name="settings">Open app settings</string>
+    <string name="pin">Add widget</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshed">Widget updated</string>
+    <string name="manual_pin">Press and hold the home screen, choose Widgets, then mywidgets.</string>
+    <string name="style">Translucent</string>
+    <string name="system">Auto</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="opacity">Background opacity</string>
+    <string name="opacity_value">%1$d%%</string>
+    <string name="preview">Sample events</string>
+    <string name="sample_weekday">Mon</string>
+    <string name="sample_month">Dec</string>
+    <string name="sample_day" translatable="false">14</string>
+    <string name="sample_title_1">Team sync</string>
+    <string name="sample_time_1">Today · 10:00–10:30</string>
+    <string name="sample_title_2">English class</string>
+    <string name="sample_time_2">Tomorrow · 18:00–19:00</string>
+</resources>

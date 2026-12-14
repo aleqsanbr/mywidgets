@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/surface"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/surface" android:foreground="@drawable/glint"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="9dp" android:paddingEnd="14dp" android:paddingVertical="9dp">
+    <include layout="@layout/date_tile"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:layout_marginStart="15dp" android:orientation="vertical" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="vertical">
+            <TextView android:id="@+id/sample_title_1" style="@style/EventTitle" android:text="@string/sample_title_1" />
+            <TextView android:id="@+id/sample_time_1" style="@style/EventTime" android:text="@string/sample_time_1" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="vertical">
+            <TextView android:id="@+id/sample_title_2" style="@style/EventTitle" android:text="@string/sample_title_2" />
+            <TextView android:id="@+id/sample_time_2" style="@style/EventTime" android:text="@string/sample_time_2" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
