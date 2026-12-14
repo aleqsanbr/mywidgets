@@ -19,12 +19,8 @@ class OpenCalendarActivity : Activity() {
                 startActivity(Intent(this, MainActivity::class.java))
                 return
             }
-            if (intent.action == "mywidgets.today") {
-                // Wallpaper alignment must never block the calendar launch.
-                runCatching {
-                    FrostedBackdrop.captureDate(this, intent.getIntExtra("widgetId", 0), intent.sourceBounds)
-                }
-            }
+            // A launcher that omits position data must still open the calendar immediately.
+            runCatching { FrostedBackdrop.capture(this, intent) }
             if (!openCalendar()) {
                 Toast.makeText(this, R.string.no_app, Toast.LENGTH_SHORT).show()
             }

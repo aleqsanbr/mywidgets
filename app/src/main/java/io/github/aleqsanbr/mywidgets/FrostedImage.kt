@@ -1,73 +1,88 @@
 package io.github.aleqsanbr.mywidgets
 
-import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.ColorSpace
-import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Rect
-import android.net.Uri
-import android.view.WindowManager
+import android.os.ParcelFileDescriptor
 import java.nio.IntBuffer
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** A wallpaper-sized sample. Decode and filter once, off the main thread. */
+/** Sample just the widget and the pixels needed for its blur kernel, never the entire full-size image. */
 object FrostedImage {
-    private const val MAX_EDGE = 1400
     private const val RADIUS = 3
 
-    fun prepare(context: Context, uri: Uri): Bitmap {
-        val screen = requireNotNull(context.getSystemService(WindowManager::class.java))
-            .maximumWindowMetrics.bounds
-        val short = minOf(screen.width(), screen.height()).coerceAtLeast(1)
-        val long = maxOf(screen.width(), screen.height()).coerceAtLeast(1)
-        val scale = minOf(1.0 / 3, MAX_EDGE.toDouble() / long)
-        val width = (short * scale).roundToInt().coerceAtLeast(1)
-        val height = (long * scale).roundToInt().coerceAtLeast(1)
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
-        val decoded = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-            // ImageDecoder supplies the EXIF-oriented size. The crop is in scaled coordinates.
-            val w = info.size.width
-            val h = info.size.height
-            val cover = maxOf(width.toDouble() / w, height.toDouble() / h)
-            val factor = minOf(1.0, cover, MAX_EDGE.toDouble() / maxOf(w, h))
-            val sw = (w * factor).roundToInt().coerceAtLeast(1)
-            val sh = (h * factor).roundToInt().coerceAtLeast(1)
-            decoder.setTargetSize(sw, sh)
-            val cw = minOf(sw, (sh.toDouble() * width / height).roundToInt().coerceAtLeast(1))
-            val ch = minOf(sh, (sw.toDouble() * height / width).roundToInt().coerceAtLeast(1))
-            val x = (sw - cw) / 2
-            val y = (sh - ch) / 2
-            decoder.crop = Rect(x, y, x + cw, y + ch)
+    fun render(file: ParcelFileDescriptor, screen: Rect, area: Rect): Bitmap? {
+        val decoder = BitmapRegionDecoder.newInstance(file) ?: return null
+        try {
+            // The system supplies its applied crop. Map the portrait display into this bitmap.
+            val scale = minOf(decoder.width.toDouble() / screen.width(), decoder.height.toDouble() / screen.height())
+            if (scale <= 0.0) return null
+            val offsetX = (decoder.width - screen.width() * scale) / 2
+            val offsetY = (decoder.height - screen.height() * scale) / 2
+            val step = maxOf(3.0, maxOf(screen.width(), screen.height()) / 1400.0)
+            val w = (area.width() / step).roundToInt().coerceAtLeast(1)
+            val h = (area.height() / step).roundToInt().coerceAtLeast(1)
+            val dx = area.width() * scale / w
+            val dy = area.height() * scale / h
+            val left = offsetX + area.left * scale
+            val top = offsetY + area.top * scale
+            val region = Rect(
+                floor(left - RADIUS * dx).toInt().coerceAtLeast(0),
+                floor(top - RADIUS * dy).toInt().coerceAtLeast(0),
+                ceil(left + (w + RADIUS) * dx).toInt().coerceAtMost(decoder.width),
+                ceil(top + (h + RADIUS) * dy).toInt().coerceAtMost(decoder.height),
+            )
+            if (region.isEmpty) return null
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = Integer.highestOneBit(minOf(dx, dy).toInt().coerceAtLeast(1))
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+            }
+            val decoded = decoder.decodeRegion(region, options) ?: return null
+            val work = Bitmap.createBitmap((region.width() / dx).roundToInt().coerceAtLeast(w),
+                (region.height() / dy).roundToInt().coerceAtLeast(h), Bitmap.Config.ARGB_8888)
+            Canvas(work).drawBitmap(decoded, null, Rect(0, 0, work.width, work.height), Paint(Paint.FILTER_BITMAP_FLAG))
+            decoded.recycle()
+            val x = ((left - region.left) / dx).roundToInt().coerceIn(0, work.width - w)
+            val y = ((top - region.top) / dy).roundToInt().coerceIn(0, work.height - h)
+            return filter(work, Rect(x, y, x + w, y + h))
+        } finally {
+            decoder.recycle()
         }
+    }
 
-        val area = Rect(0, 0, width, height)
-        val work = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(work).drawBitmap(decoded, null, area, Paint(Paint.FILTER_BITMAP_FLAG))
-        decoded.recycle()
-
+    private fun filter(work: Bitmap, crop: Rect): Bitmap {
+        val width = work.width
+        val height = work.height
         // Average raw premultiplied bytes, so transparent pixels never introduce dark fringes.
         val pixels = IntArray(width * height)
-        val scratch = IntArray(pixels.size)
         val buffer = IntBuffer.wrap(pixels)
         work.copyPixelsToBuffer(buffer)
-        box(pixels, scratch, width, height, 1, width)
-        box(scratch, pixels, height, width, width, 1)
+        blurPixels(pixels, width, height)
         buffer.rewind()
         work.copyPixelsFromBuffer(buffer)
 
-        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val result = Bitmap.createBitmap(crop.width(), crop.height(), Bitmap.Config.ARGB_8888)
         val paint = Paint().apply {
             colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.15f) })
         }
-        Canvas(result).drawBitmap(work, null, area, paint)
+        Canvas(result).drawBitmap(work, crop, Rect(0, 0, result.width, result.height), paint)
         work.recycle()
         return result
+    }
+
+    internal fun blurPixels(pixels: IntArray, width: Int, height: Int) {
+        val scratch = IntArray(pixels.size)
+        box(pixels, scratch, width, height, 1, width)
+        box(scratch, pixels, height, width, width, 1)
     }
 
     /** Sliding seven-pixel mean, clamping the window at each edge. */
@@ -97,22 +112,5 @@ object FrostedImage {
                 d -= leave and 255
             }
         }
-    }
-
-    /** Intersect in screen pixels first. Round outwards to keep even one-pixel slivers. */
-    fun crop(source: Bitmap, bounds: Rect, screen: Rect): Bitmap? {
-        if (source.isRecycled || screen.width() <= 0 || screen.height() <= 0) return null
-        val visible = Rect(bounds)
-        if (!visible.intersect(screen) || visible.isEmpty) return null
-        visible.offset(-screen.left, -screen.top)
-        fun edge(distance: Int, extent: Int, samples: Int, upper: Boolean = false): Int {
-            val bias = if (upper) extent - 1 else 0
-            return ((distance.toLong() * samples + bias) / extent).toInt()
-        }
-        val left = edge(visible.left, screen.width(), source.width)
-        val top = edge(visible.top, screen.height(), source.height)
-        val right = edge(visible.right, screen.width(), source.width, true)
-        val bottom = edge(visible.bottom, screen.height(), source.height, true)
-        return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
     }
 }

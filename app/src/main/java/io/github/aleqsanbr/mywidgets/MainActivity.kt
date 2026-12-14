@@ -2,10 +2,10 @@ package io.github.aleqsanbr.mywidgets
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
-import android.content.ContentResolver
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -21,22 +21,15 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
-import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
-    private companion object {
-        const val PICK_WALLPAPER = 21
-        // Keep writes and reads ordered even across configuration changes.
-        val images = Executors.newSingleThreadExecutor()
-    }
-
+    private var awaitingBlurAccess = false
     private val prefs by lazy { getSharedPreferences(Lucent.PREFS, MODE_PRIVATE) }
     private val dark by lazy {
         resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -46,13 +39,12 @@ class MainActivity : Activity() {
     private val muted by lazy { if (dark) 0xff242427.toInt() else 0xffe6e6e8.toInt() }
     private lateinit var preview: View
     private lateinit var opacity: TextView
+    private lateinit var slider: SeekBar
     private lateinit var action: Button
     private lateinit var refresh: Button
-    private lateinit var wallpaper: ImageView
-    private lateinit var chooseImage: Button
-    private lateinit var alignImage: Button
-    private lateinit var clearImage: Button
-    private lateinit var imageHint: TextView
+    private lateinit var blurAction: Button
+    private lateinit var blurStatus: TextView
+    private lateinit var manageAccess: Button
     private val modes = mutableListOf<Button>()
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
@@ -96,6 +88,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        awaitingBlurAccess = state?.getBoolean("awaitingBlurAccess") == true
         @Suppress("DEPRECATION")
         if (android.os.Build.VERSION.SDK_INT < 35) window.setDecorFitsSystemWindows(false)
         val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
@@ -128,11 +121,6 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = getString(R.string.preview)
         }
-        wallpaper = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        sample.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
         preview = layoutInflater.inflate(R.layout.widget_preview, sample, false)
         sample.addView(preview, FrameLayout.LayoutParams(-1, -1).apply {
             setMargins(dp(12), dp(16), dp(12), dp(16))
@@ -159,10 +147,10 @@ class MainActivity : Activity() {
         opacity = TextView(this).apply { setTextColor(ink); textSize = 15f }
         line.addView(opacity)
         page.place(line, 20)
-        val slider = SeekBar(this).apply {
+        slider = SeekBar(this).apply {
             min = 35
             max = 95
-            progress = prefs.getInt("opacity", Lucent.DEFAULT_OPACITY)
+            progress = Lucent.opacity(this@MainActivity)
             contentDescription = getString(R.string.opacity)
             progressTintList = ColorStateList.valueOf(ink)
             thumbTintList = ColorStateList.valueOf(ink)
@@ -180,7 +168,6 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(view: SeekBar) = Unit
         })
         page.place(slider, 0, 48)
-        addBackdropControls(page)
         page.place(label(R.string.permission_info, 14f).apply { alpha = 0.72f }, 18)
         action = button(R.string.grant, true) { primaryAction() }
         page.place(action, 16, 54)
@@ -190,90 +177,85 @@ class MainActivity : Activity() {
             }
         }
         page.place(refresh, 8, 48)
-        updatePreview()
+        addBlurControls(page)
     }
 
-    private fun addBackdropControls(page: LinearLayout) {
-        val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        heading.addView(label(R.string.blur_title, 18f), LinearLayout.LayoutParams(0, -2, 1f))
-        clearImage = button(R.string.blur_clear) {
-            loadBackdrop { FrostedBackdrop.clear(applicationContext) }
-        }.apply {
-            background = null
-            textSize = 14f
+    private fun addBlurControls(page: LinearLayout) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(label(R.string.blur_title, 18f), LinearLayout.LayoutParams(0, -2, 1f))
+        blurAction = button(R.string.blur_enable) {
+            if (FrostedBackdrop.enabled(this)) {
+                FrostedBackdrop.setOptIn(this, false)
+                updateBlurStatus()
+                AgendaWidget.refresh(this)
+            } else {
+                explainBlurAccess()
+            }
+        }.apply { setPadding(dp(16), 0, dp(16), 0) }
+        row.addView(blurAction, LinearLayout.LayoutParams(-2, dp(48)))
+        page.place(row, 20)
+        blurStatus = label(R.string.blur_optional, 14f).apply { alpha = 0.72f }
+        page.place(blurStatus, 6)
+        manageAccess = button(R.string.blur_manage) { openFileAccessSettings() }.apply {
             visibility = View.GONE
+            textSize = 14f
         }
-        heading.addView(clearImage, LinearLayout.LayoutParams(-2, dp(48)))
-        page.place(heading, 8)
-        imageHint = label(R.string.blur_intro, 14f).apply { alpha = 0.72f }
-        page.place(imageHint, 4)
-        val buttons = LinearLayout(this)
-        chooseImage = button(R.string.blur_pick) { pickImage() }
-        alignImage = button(R.string.blur_align) {
-            loadBackdrop(R.string.blur_align_hint) { FrostedBackdrop.recalibrate(applicationContext) }
-        }.apply { visibility = View.GONE }
-        buttons.addView(chooseImage, LinearLayout.LayoutParams(0, dp(48), 1f))
-        buttons.addView(alignImage, LinearLayout.LayoutParams(0, dp(48), 1.25f).apply {
-            marginStart = dp(6)
+        page.place(manageAccess, 8, 48)
+    }
+
+    private fun updateBlurStatus() {
+        val access = FrostedBackdrop.hasAccess()
+        val active = FrostedBackdrop.enabled(this)
+        slider.progress = Lucent.opacity(this)
+        updatePreview()
+        blurAction.setText(if (active) R.string.blur_disable else R.string.blur_enable)
+        blurStatus.setText(when {
+            !active && access -> R.string.blur_access_left
+            !active -> R.string.blur_optional
+            FrostedBackdrop.isLive(this) -> R.string.blur_live
+            !FrostedBackdrop.hasPosition(this) -> R.string.blur_position
+            else -> R.string.blur_active
         })
-        page.place(buttons, 12)
-        loadBackdrop()
+        manageAccess.visibility = if (access) View.VISIBLE else View.GONE
     }
 
-    @Suppress("DEPRECATION")
-    private fun pickImage() {
-        val request = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("image/*")
-        try {
-            startActivityForResult(request, PICK_WALLPAPER)
-        } catch (_: ActivityNotFoundException) {
-            toast(R.string.blur_unavailable)
-        }
-    }
-
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != PICK_WALLPAPER || resultCode != RESULT_OK) return
-        val uri = data?.data
-        if (uri == null || uri.scheme != ContentResolver.SCHEME_CONTENT) {
-            toast(R.string.blur_error)
-            return
-        }
-        loadBackdrop(R.string.blur_align_hint) {
-            // Only the processed sample is retained. The picker grant is temporary.
-            val bitmap = FrostedImage.prepare(this, uri)
-            FrostedBackdrop.install(applicationContext, bitmap)
-        }
-    }
-
-    private fun loadBackdrop(successHint: Int? = null, change: (() -> Unit)? = null) {
-        val app = applicationContext
-        val controls = listOf(chooseImage, alignImage, clearImage)
-        controls.forEach { it.isEnabled = false }
-        if (change != null) chooseImage.setText(R.string.blur_loading)
-        images.execute {
-            val result = runCatching {
-                if (change != null) {
-                    change()
-                    AgendaWidget.refresh(app)
+    private fun explainBlurAccess() {
+        val access = FrostedBackdrop.hasAccess()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.blur_title)
+            .setMessage(R.string.blur_disclosure)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(if (access) R.string.blur_enable else R.string.blur_settings) { _, _ ->
+                if (FrostedBackdrop.hasAccess()) {
+                    FrostedBackdrop.setOptIn(this, true)
+                    updateBlurStatus()
+                    AgendaWidget.refresh(this)
+                } else {
+                    awaitingBlurAccess = openFileAccessSettings()
                 }
-                if (FrostedBackdrop.enabled(app)) FrostedBackdrop.preview(app) else null
-            }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                controls.forEach { it.isEnabled = true }
-                result.onSuccess { wallpaper.setImageBitmap(it) }
-                val active = FrostedBackdrop.enabled(app)
-                clearImage.visibility = if (active) View.VISIBLE else View.GONE
-                alignImage.visibility = clearImage.visibility
-                chooseImage.setText(if (active) R.string.blur_replace else R.string.blur_pick)
-                imageHint.setText(if (active) R.string.blur_guide else R.string.blur_intro)
-                if (result.isFailure) toast(R.string.blur_error)
-                else if (successHint != null) toast(successHint)
+            }.show()
+    }
+
+    private fun openFileAccessSettings(): Boolean {
+        val app = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+        // Some Android builds provide only the list of apps with special access.
+        for (intent in listOf(app, Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))) {
+            try {
+                startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
             }
         }
+        toast(R.string.blur_unavailable)
+        return false
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("awaitingBlurAccess", awaitingBlurAccess)
+        super.onSaveInstanceState(outState)
     }
 
     private fun updatePreview() {
@@ -286,7 +268,7 @@ class MainActivity : Activity() {
         for (id in listOf(R.id.sample_title_1, R.id.sample_title_2, R.id.sample_time_1, R.id.sample_time_2)) {
             preview.findViewById<TextView>(id).setTextColor(theme.ink)
         }
-        opacity.text = getString(R.string.opacity_value, prefs.getInt("opacity", Lucent.DEFAULT_OPACITY))
+        opacity.text = getString(R.string.opacity_value, Lucent.opacity(this))
         modes.forEachIndexed { i, b -> b.style(i == prefs.getInt("mode", 0)) }
     }
 
@@ -312,6 +294,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val returning = awaitingBlurAccess
+        awaitingBlurAccess = false
+        val access = FrostedBackdrop.hasAccess()
+        // A system grant alone never enables blur without the in-app confirmation.
+        if (returning || !access) FrostedBackdrop.setOptIn(this, returning && access)
+        updateBlurStatus()
         val granted = AgendaWidget.allowed(this)
         action.setText(when {
             granted -> R.string.pin
@@ -321,6 +309,6 @@ class MainActivity : Activity() {
         val pinned = AppWidgetManager.getInstance(this)
             .getAppWidgetIds(ComponentName(this, AgendaWidget::class.java)).isNotEmpty()
         refresh.visibility = if (granted && pinned) View.VISIBLE else View.GONE
-        if (pinned) AgendaWidget.refresh(this)
+        if (pinned || returning) AgendaWidget.refresh(this)
     }
 }

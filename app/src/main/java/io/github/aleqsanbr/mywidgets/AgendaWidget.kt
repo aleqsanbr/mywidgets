@@ -25,7 +25,7 @@ class AgendaWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             REFRESH, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> refreshAsync(context)
+            Intent.ACTION_MY_PACKAGE_REPLACED, "android.intent.action.WALLPAPER_CHANGED" -> refreshAsync(context)
             else -> super.onReceive(context, intent)
         }
     }
@@ -73,8 +73,10 @@ class AgendaWidget : AppWidgetProvider() {
         }
 
         private fun update(app: Context): Boolean {
+            FrostedBackdrop.removeLegacyImage(app)
             val manager = AppWidgetManager.getInstance(app)
             val ids = manager.getAppWidgetIds(ComponentName(app, AgendaWidget::class.java))
+            FrostedBackdrop.watchWallpaper(app, ids.isNotEmpty())
             val scheduler = app.getSystemService(JobScheduler::class.java)!!
             val clock = app.getSystemService(AlarmManager::class.java)!!
             val alarm = PendingIntent.getBroadcast(app, 1, Intent(app, AgendaWidget::class.java)

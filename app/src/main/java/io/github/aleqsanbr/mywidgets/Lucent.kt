@@ -8,7 +8,12 @@ import android.widget.RemoteViews
 
 data class Lucent(val background: Int, val ink: Int, val tile: Int, val onTile: Int, val accent: Int) {
     companion object {
-        const val DEFAULT_OPACITY = 60
+        fun opacity(context: Context): Int {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val default = if (FrostedBackdrop.enabled(context)) 40 else 60
+            return prefs.getInt("opacity", default).coerceIn(35, 95)
+        }
+
         const val PREFS = "appearance"
 
         fun resolve(context: Context): Lucent {
@@ -33,7 +38,7 @@ data class Lucent(val background: Int, val ink: Int, val tile: Int, val onTile: 
                 }
             }.getOrNull()
             val tone = native ?: if (night) Color.BLACK else Color.WHITE
-            val opacity = prefs.getInt("opacity", DEFAULT_OPACITY).coerceIn(35, 95)
+            val opacity = opacity(context)
             val surface = Color.argb((opacity * 255 + 50) / 100, Color.red(tone), Color.green(tone), Color.blue(tone))
             fun color(day: Int, dark: Int) = themed.getColor(if (night) dark else day)
             return Lucent(
