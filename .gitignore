@@ -10,3 +10,9 @@ build/
 *.keystore
 *.p12
 .DS_Store
+
+*.pk8
+*.pass
+*.key
+mywidgets-key.txt
+out/
